@@ -10,7 +10,7 @@ Gemini AI + Google Search를 활용한 한국어 기술 뉴스 큐레이션 및 
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS 4
 - **Database**: PostgreSQL (Supabase)
-- **AI**: Google Gemini 2.5 Flash-Lite
+- **AI**: Google Gemini Flash (모델 순차 시도)
 - **Email**: Resend + React Email
 - **Deployment**: Vercel (Cron)
 

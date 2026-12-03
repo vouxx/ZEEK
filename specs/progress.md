@@ -189,7 +189,7 @@
 | 2026-02-25 | Gemini 20 RPD 초과 | 1 | 1회 통합 호출로 전환 |
 | 2026-02-25 | 크론 504 타임아웃 | 1 | maxDuration 300초 |
 | 2026-03-19 | PhoneFrame hydration #418 | 1 | useState(false) + useEffect |
-| 2026-12-03 | 12/2부터 다이제스트 미생성 (gemini-2.5-flash 자동 전환 추정) | 1 | 모델을 gemini-2.5-flash-lite로 교체, 빈 다이제스트 생성 방지 |
+| 2026-12-03 | 12/2부터 다이제스트 미생성 (gemini-2.5-flash 자동 전환 추정) | 1 | gemini-2.5-flash-lite는 키에 404 → 현행 Flash 모델 순차 시도로 변경, 빈 다이제스트 생성 방지 |
 
 ## 5-Question Reboot Check
 

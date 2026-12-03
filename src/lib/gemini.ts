@@ -130,12 +130,15 @@ interface GeminiRawResponse {
 }
 
 /**
- * 사용할 Gemini 모델.
- * gemini-2.5-flash는 2026-12-01부터 gemini-3.5-flash-lite로 자동 전환되는데,
- * Gemini 3 이상 모델은 무료 티어에서 Google 검색 그라운딩을 지원하지 않는다.
- * 무료 티어 그라운딩이 유지되는 gemini-2.5-flash-lite를 기본값으로 쓴다.
+ * 시도할 Gemini 모델 목록 (앞에서부터 순서대로, 실패하면 다음 모델).
+ * 모델이 지원 종료되거나 키에 막혀도 다이제스트가 끊기지 않게 한다.
+ * GEMINI_MODEL(쉼표 구분)을 지정하면 그 목록을 먼저 시도한다.
  */
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+const GEMINI_MODELS = [
+  ...(process.env.GEMINI_MODEL ?? "").split(",").map((m) => m.trim()).filter(Boolean),
+  ...DEFAULT_GEMINI_MODELS,
+].filter((model, index, all) => all.indexOf(model) === index);
 
 /** 응답의 텍스트 파트를 모두 이어 붙임 (thought 파트 제외) */
 function extractText(response: GeminiRawResponse | null): string {
@@ -146,46 +149,70 @@ function extractText(response: GeminiRawResponse | null): string {
     .join("");
 }
 
-/** Gemini API 직접 호출 (SDK의 grounding metadata 누락 이슈 우회) */
-async function callGeminiRaw(
-  contents: string,
-  systemInstruction: string,
-  options?: { tools?: object[]; temperature?: number },
-): Promise<GeminiRawResponse | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
+/** 단일 모델 호출. 429는 최대 2회 재시도, 그 외 오류는 throw */
+async function callGeminiModel(
+  model: string,
+  apiKey: string,
+  body: Record<string, unknown>,
+): Promise<GeminiRawResponse> {
   // 키는 URL이 아닌 헤더로 전달 (URL은 로그·에러 메시지에 남을 수 있음)
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-  const body: Record<string, unknown> = {
-    contents: [{ parts: [{ text: contents }] }],
-    systemInstruction: { parts: [{ text: systemInstruction }] },
-    generationConfig: { temperature: options?.temperature ?? 0.3 },
-  };
-  if (options?.tools) body.tools = options.tools;
-
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(240000),
+      signal: AbortSignal.timeout(120000),
     });
 
     if (res.status === 429 && attempt < 2) {
-      const delay = 30 * (attempt + 1);
-      console.log(`Rate limited, retrying in ${delay}s (attempt ${attempt + 1})`);
+      const delay = 15 * (attempt + 1);
+      console.log(`[gemini] ${model} rate limited, retrying in ${delay}s (attempt ${attempt + 1})`);
       await new Promise((r) => setTimeout(r, delay * 1000));
       continue;
     }
 
     if (!res.ok) {
-      throw new Error(`Gemini API error (${GEMINI_MODEL}): ${res.status} ${await res.text().catch(() => "")}`);
+      throw new Error(`${res.status} ${(await res.text().catch(() => "")).slice(0, 500)}`);
     }
 
     return (await res.json()) as GeminiRawResponse;
   }
-  return null;
+}
+
+/**
+ * Gemini API 직접 호출 (SDK의 grounding metadata 누락 이슈 우회).
+ * GEMINI_MODELS를 순서대로 시도하고, 모두 실패하면 모델별 오류를 모아 throw.
+ * temperature 등 샘플링 파라미터는 Gemini 3 이상에서 지원 종료되어 보내지 않는다.
+ */
+async function callGeminiRaw(
+  contents: string,
+  systemInstruction: string,
+  options?: { tools?: object[] },
+): Promise<GeminiRawResponse> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
+
+  const body: Record<string, unknown> = {
+    contents: [{ parts: [{ text: contents }] }],
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+  };
+  if (options?.tools) body.tools = options.tools;
+
+  const errors: string[] = [];
+  for (const model of GEMINI_MODELS) {
+    try {
+      const response = await callGeminiModel(model, apiKey, body);
+      console.log(`[gemini] model used: ${model}`);
+      return response;
+    } catch (e) {
+      const message = `${model}: ${(e as Error).message}`;
+      console.error(`[gemini] model failed — ${message}`);
+      errors.push(message);
+    }
+  }
+  throw new Error(`Gemini API error (all models failed)\n${errors.join("\n")}`);
 }
 
 /**
@@ -199,10 +226,8 @@ export async function fetchAllNews(): Promise<Map<Category, NewsItem[]>> {
   const response = await callGeminiRaw(
     "오늘의 주요 뉴스와 커뮤니티 화제 글을 모든 카테고리에 대해 찾아줘.",
     SYSTEM_PROMPT,
-    { tools: [{ google_search: {} }], temperature: 0.3 },
+    { tools: [{ google_search: {} }] },
   );
-
-  if (!response) return result;
 
   const candidate = response.candidates?.[0];
   const text = extractText(response);
@@ -396,7 +421,6 @@ export async function generateMonthlySummary(year: number, month: number, force 
 - 개발자/테크 종사자 관점에서 의미 있는 흐름을 짚어줘
 - 간결하고 읽기 쉬운 문체
 - JSON이 아닌 일반 텍스트로 반환`,
-    { temperature: 0.3 },
   );
 
   const content = extractText(response).trim();
