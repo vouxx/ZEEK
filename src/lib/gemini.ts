@@ -136,7 +136,9 @@ async function callGeminiRaw(
   options?: { tools?: object[]; temperature?: number },
 ): Promise<GeminiRawResponse | null> {
   const apiKey = process.env.GEMINI_API_KEY;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
+  // 키는 URL이 아닌 헤더로 전달 (URL은 로그·에러 메시지에 남을 수 있음)
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
   const body: Record<string, unknown> = {
     contents: [{ parts: [{ text: contents }] }],
@@ -148,7 +150,7 @@ async function callGeminiRaw(
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(240000),
     });
