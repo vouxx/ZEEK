@@ -61,7 +61,7 @@
 
 | Decision | Rationale |
 | -------- | --------- |
-| Gemini 2.5 Flash | Google Search 내장, 한국어 성능 우수 |
+| Gemini 2.5 Flash-Lite (`GEMINI_MODEL`로 변경 가능) | 2.5 Flash는 2026-12-01부터 3.5 Flash-Lite로 자동 전환되는데, Gemini 3 이상은 무료 티어에서 Google 검색 그라운딩 미지원. 2.5 Flash-Lite는 무료 그라운딩(500 RPD) 유지 |
 | REST API 직접 호출 (SDK 제거) | `@google/genai` SDK가 groundingMetadata 누락하는 버그 |
 | 전체 카테고리 1회 통합 호출 | Gemini free tier 20 RPD 제한 → 8개 개별 호출 불가 |
 | Neon PostgreSQL | Serverless, Vercel 호환 |
