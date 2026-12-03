@@ -1,24 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { StatusBar } from "./StatusBar";
 import { HomeIndicator } from "./HomeIndicator";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { Intro } from "./Intro";
 
-export function PhoneFrame({ children }: { children: React.ReactNode }) {
-  const [showIntro, setShowIntro] = useState(false);
+const noopSubscribe = () => () => {};
 
-  useEffect(() => {
-    try {
-      if (!sessionStorage.getItem("zeek-intro-seen")) setShowIntro(true);
-    } catch { /* 인앱 브라우저 등 storage 접근 불가 */ }
-  }, []);
+function getIntroSeen(): boolean {
+  try {
+    return sessionStorage.getItem("zeek-intro-seen") !== null;
+  } catch {
+    // 인앱 브라우저 등 storage 접근 불가 → 인트로 생략
+    return true;
+  }
+}
+
+export function PhoneFrame({ children }: { children: React.ReactNode }) {
+  // 서버/hydration 단계에서는 "본 것"으로 취급해 mismatch를 피하고, 이후 클라이언트 값으로 갱신
+  const introSeen = useSyncExternalStore(noopSubscribe, getIntroSeen, () => true);
+  const [dismissed, setDismissed] = useState(false);
+  const showIntro = !introSeen && !dismissed;
 
   const handleIntroDone = useCallback(() => {
-    sessionStorage.setItem("zeek-intro-seen", "1");
-    setShowIntro(false);
+    try {
+      sessionStorage.setItem("zeek-intro-seen", "1");
+    } catch { /* storage 접근 불가 */ }
+    setDismissed(true);
   }, []);
 
   return (
