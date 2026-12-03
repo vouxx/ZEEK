@@ -38,6 +38,12 @@ export async function generateDigest() {
   // 1회 API 호출로 모든 카테고리 뉴스 가져오기 (Gemini free tier 20 RPD 대응)
   const newsMap = await fetchAllNews();
 
+  // 뉴스를 하나도 못 가져왔으면 빈 다이제스트를 만들지 않고 실패 처리
+  const totalItems = CATEGORY_KEYS.reduce((sum, key) => sum + (newsMap.get(key)?.length ?? 0), 0);
+  if (totalItems === 0) {
+    throw new Error("No news items returned from Gemini");
+  }
+
   // Store in database
   const { data: digest, error: digestError } = await supabase
     .from("Digest")

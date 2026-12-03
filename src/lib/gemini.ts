@@ -118,7 +118,7 @@ async function resolveGroundingUrl(url: string): Promise<string | null> {
 
 interface GeminiRawResponse {
   candidates?: Array<{
-    content?: { parts?: Array<{ text?: string }> };
+    content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     groundingMetadata?: {
       groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
       groundingSupports?: Array<{
@@ -127,6 +127,23 @@ interface GeminiRawResponse {
       }>;
     };
   }>;
+}
+
+/**
+ * 사용할 Gemini 모델.
+ * gemini-2.5-flash는 2026-12-01부터 gemini-3.5-flash-lite로 자동 전환되는데,
+ * Gemini 3 이상 모델은 무료 티어에서 Google 검색 그라운딩을 지원하지 않는다.
+ * 무료 티어 그라운딩이 유지되는 gemini-2.5-flash-lite를 기본값으로 쓴다.
+ */
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+
+/** 응답의 텍스트 파트를 모두 이어 붙임 (thought 파트 제외) */
+function extractText(response: GeminiRawResponse | null): string {
+  const parts = response?.candidates?.[0]?.content?.parts ?? [];
+  return parts
+    .filter((part) => !part.thought)
+    .map((part) => part.text ?? "")
+    .join("");
 }
 
 /** Gemini API 직접 호출 (SDK의 grounding metadata 누락 이슈 우회) */
@@ -138,7 +155,7 @@ async function callGeminiRaw(
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
   // 키는 URL이 아닌 헤더로 전달 (URL은 로그·에러 메시지에 남을 수 있음)
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
   const body: Record<string, unknown> = {
     contents: [{ parts: [{ text: contents }] }],
@@ -163,7 +180,7 @@ async function callGeminiRaw(
     }
 
     if (!res.ok) {
-      throw new Error(`Gemini API error: ${res.status} ${await res.text().catch(() => "")}`);
+      throw new Error(`Gemini API error (${GEMINI_MODEL}): ${res.status} ${await res.text().catch(() => "")}`);
     }
 
     return (await res.json()) as GeminiRawResponse;
@@ -188,7 +205,7 @@ export async function fetchAllNews(): Promise<Map<Category, NewsItem[]>> {
   if (!response) return result;
 
   const candidate = response.candidates?.[0];
-  const text = candidate?.content?.parts?.[0]?.text ?? "";
+  const text = extractText(response);
   const jsonMatch = text.match(/\[[\s\S]*\]/);
   if (!jsonMatch) {
     console.error("Failed to parse Gemini response:", text.slice(0, 200));
@@ -382,7 +399,7 @@ export async function generateMonthlySummary(year: number, month: number, force 
     { temperature: 0.3 },
   );
 
-  const content = response?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
+  const content = extractText(response).trim();
 
   // DB에 저장 (upsert: 있으면 갱신, 없으면 생성)
   const { data: existingRow } = await supabase
