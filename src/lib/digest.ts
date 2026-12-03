@@ -3,7 +3,7 @@ import { getResend } from "./resend";
 import { fetchAllNews } from "./gemini";
 import { CATEGORY_KEYS, CATEGORIES } from "./constants";
 import { DailyDigest } from "@/emails/DailyDigest";
-import { render } from "@react-email/render";
+import { render } from "react-email";
 import type { CategoryDigest, MonthSummary } from "@/types/digest";
 import type { Category } from "@/types/digest";
 
