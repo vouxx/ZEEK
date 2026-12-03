@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { getResend } from "@/lib/resend";
 import { Welcome } from "@/emails/Welcome";
-import { render } from "@react-email/render";
+import { render } from "react-email";
 import { NextRequest } from "next/server";
 
 async function sendWelcomeEmail(email: string, token: string) {

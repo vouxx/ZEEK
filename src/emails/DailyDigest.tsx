@@ -9,7 +9,7 @@ import {
   Text,
   Link,
   Hr,
-} from "@react-email/components";
+} from "react-email";
 import type { CategoryDigest } from "@/types/digest";
 
 interface DailyDigestProps {
