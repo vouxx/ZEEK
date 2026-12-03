@@ -167,7 +167,7 @@ async function searchNews(): Promise<{ text: string; searchUrls: Map<string, str
   ];
 
   const searchUrls = new Map<string, string>();
-  const usage = { input: 0, output: 0, cacheRead: 0, searches: 0 };
+  const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, searches: 0 };
   let text = "";
 
   for (let turn = 0; turn <= MAX_CONTINUATIONS; turn++) {
@@ -176,6 +176,8 @@ async function searchNews(): Promise<{ text: string; searchUrls: Map<string, str
         model: CLAUDE_MODEL,
         max_tokens: 32000,
         thinking: { type: "adaptive" },
+        // 검색이 반복될수록 쌓인 검색 결과를 매번 다시 읽는다 — 캐싱으로 재읽기 비용을 5%로 낮춤
+        cache_control: { type: "ephemeral" },
         system: SYSTEM_PROMPT,
         tools: [{ type: "web_search_20260209", name: "web_search", max_uses: MAX_SEARCHES }],
         messages,
@@ -185,6 +187,7 @@ async function searchNews(): Promise<{ text: string; searchUrls: Map<string, str
     usage.input += response.usage.input_tokens;
     usage.output += response.usage.output_tokens;
     usage.cacheRead += response.usage.cache_read_input_tokens ?? 0;
+    usage.cacheWrite += response.usage.cache_creation_input_tokens ?? 0;
     usage.searches += response.usage.server_tool_use?.web_search_requests ?? 0;
     collectSearchUrls(response.content, searchUrls);
     text += extractText(response.content);
@@ -196,7 +199,7 @@ async function searchNews(): Promise<{ text: string; searchUrls: Map<string, str
 
     console.log(
       `[claude] model=${response.model} stop=${response.stop_reason} searches=${usage.searches} ` +
-        `input=${usage.input} output=${usage.output} cacheRead=${usage.cacheRead} urls=${searchUrls.size}`,
+        `input=${usage.input} cacheWrite=${usage.cacheWrite} cacheRead=${usage.cacheRead} output=${usage.output} urls=${searchUrls.size}`,
     );
 
     if (response.stop_reason === "refusal") {
