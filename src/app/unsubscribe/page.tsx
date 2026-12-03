@@ -6,13 +6,12 @@ import { useState, useEffect, Suspense } from "react";
 function UnsubscribeContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
-  const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
+  const [result, setResult] = useState<"success" | "error" | null>(null);
+  // 토큰이 없으면 요청 없이 바로 오류 상태
+  const status = !token ? "error" : (result ?? "loading");
 
   useEffect(() => {
-    if (!token) {
-      setStatus("error");
-      return;
-    }
+    if (!token) return;
 
     fetch("/api/unsubscribe", {
       method: "POST",
@@ -20,9 +19,9 @@ function UnsubscribeContent() {
       body: JSON.stringify({ token }),
     })
       .then((res) => {
-        setStatus(res.ok ? "success" : "error");
+        setResult(res.ok ? "success" : "error");
       })
-      .catch(() => setStatus("error"));
+      .catch(() => setResult("error"));
   }, [token]);
 
   return (

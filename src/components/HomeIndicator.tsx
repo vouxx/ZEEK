@@ -15,7 +15,8 @@ export function HomeIndicator() {
   }, []);
 
   useEffect(() => {
-    resetTimer();
+    // 초기 상태는 이미 표시(dimmed=false)이므로 타이머만 시작
+    timerRef.current = setTimeout(() => setDimmed(true), 4000);
 
     const container = document.querySelector(".phone-scroll");
     if (container) {
