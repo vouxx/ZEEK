@@ -87,7 +87,7 @@ node scripts/reset-digest.mjs    # 다이제스트 초기화
 
 ## Release
 
-[standard-version](https://github.com/conventional-changelog/standard-version) 기반 자동 버전 관리.
+[commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) 기반 자동 버전 관리.
 
 ```bash
 npm run ship          # 커밋 메시지 기반 자동 (feat→minor, fix→patch)
