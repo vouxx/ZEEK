@@ -2,7 +2,7 @@
 
 AI 기반 한국어 데일리 기술 뉴스 큐레이션 서비스.
 
-Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고, 웹과 이메일로 전달한다.
+Claude AI가 웹 검색으로 매일 주요 기술 뉴스를 수집/요약하고, 웹과 이메일로 전달한다.
 
 ## Tech Stack
 
@@ -10,14 +10,14 @@ Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고, 웹과 �
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS 4
 - **Database**: PostgreSQL (Supabase)
-- **AI**: Google Gemini Flash + Google Search
+- **AI**: Claude API (Sonnet 5.5) + 웹 검색
 - **Email**: Resend + React Email
 - **Deployment**: Vercel (Cron)
 
 ## Features
 
 - 8개 기술 카테고리 뉴스 자동 수집 (AI/ML, Web Dev, Cloud/Infra, Security, Mobile, Startups, Open Source, Science/Tech)
-- Gemini grounding metadata 기반 출처 URL 검증 + DuckDuckGo fallback
+- 웹 검색 결과 기반 출처 URL 검증 + DuckDuckGo fallback
 - 카테고리별 필터링 웹 UI
 - 월별 그룹 아카이브 (통계 + AI 요약)
 - 이메일 구독/해지
@@ -43,8 +43,9 @@ http://localhost:3000 에서 확인.
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=  # Supabase 프로젝트 URL
 SUPABASE_SERVICE_ROLE_KEY= # Supabase service role 키
-GEMINI_API_KEY=            # Google Gemini API 키
-GEMINI_MODEL=              # (선택) 먼저 시도할 Gemini 모델 ID (쉼표 구분)
+ANTHROPIC_API_KEY=         # Claude API 키 (유료, 선불 크레딧)
+ANTHROPIC_MODEL=           # (선택) Claude 모델 ID (기본: claude-sonnet-5-5)
+ANTHROPIC_MAX_SEARCHES=    # (선택) 생성 1회당 웹 검색 상한 (기본: 15)
 RESEND_API_KEY=         # Resend API 키
 RESEND_FROM_EMAIL=      # 발신 이메일 (예: "ZEEK <digest@zeek.dev>")
 CRON_SECRET=            # 크론 인증 토큰
@@ -69,7 +70,7 @@ src/
 │   └── page.tsx             # 홈 (최신 다이제스트)
 ├── components/              # React 컴포넌트
 ├── emails/                  # React Email 템플릿
-├── lib/                     # 핵심 로직 (gemini, digest, supabase, resend, constants)
+├── lib/                     # 핵심 로직 (claude, digest, supabase, resend, constants)
 └── types/                   # TypeScript 타입
 prisma/                      # DB 스키마 (레거시, 참조용)
 specs/                       # 스펙 및 계획 문서

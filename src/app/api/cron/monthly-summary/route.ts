@@ -1,4 +1,4 @@
-import { generateMonthlySummary } from "@/lib/gemini";
+import { generateMonthlySummary } from "@/lib/claude";
 import { NextRequest } from "next/server";
 
 export const maxDuration = 60;

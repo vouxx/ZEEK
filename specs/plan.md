@@ -2,12 +2,12 @@
 
 ## Summary
 
-Next.js App Router 기반 풀스택 앱으로, Gemini REST API에서 뉴스를 수집하고
+Next.js App Router 기반 풀스택 앱으로, Claude API(웹 검색)로 뉴스를 수집하고
 Neon PostgreSQL에 저장한 뒤 웹 UI와 Resend 이메일로 전달한다.
 
 ## Requirements
 
-1. Gemini AI + Google Search로 일일 뉴스 수집 (8개 카테고리, 30~40개)
+1. Claude API + 웹 검색으로 일일 뉴스 수집 (8개 카테고리, 30~40개)
 2. 웹 UI: 아이폰 목업 + 다크모드 + 아카이브
 3. 이메일 구독/발송 (평일 자동, 환영 이메일)
 4. Vercel Cron 자동화 (생성 KST 00:00, 발송 KST 08:00)
@@ -16,7 +16,7 @@ Neon PostgreSQL에 저장한 뒤 웹 UI와 Resend 이메일로 전달한다.
 
 ### Core Logic
 
-- `src/lib/gemini.ts` — Gemini REST API 호출, 뉴스 수집, URL 리졸브, 월간 요약
+- `src/lib/claude.ts` — Claude API 호출(웹 검색), 뉴스 수집, 출처 URL 검증, 월간 요약
 - `src/lib/digest.ts` — 다이제스트 생성/조회, 이메일 발송, 아카이브 데이터
 - `src/lib/constants.ts` — 카테고리 8개 정의
 - `src/types/digest.ts` — TypeScript 타입/인터페이스
@@ -54,11 +54,11 @@ Neon PostgreSQL에 저장한 뒤 웹 UI와 Resend 이메일로 전달한다.
 ### Data Flow
 
 ```text
-Gemini API (Google Search)
+Claude API (web_search 서버 도구)
        ↓
-  [뉴스 JSON + groundingMetadata]
+  [뉴스 JSON + 웹 검색 결과 URL 목록]
        ↓
-  gemini.ts: URL 리졸브 (302 follow / !ducky fallback)
+  claude.ts: 출처 URL 검증 (검색 결과에 있는 URL만 / !ducky fallback)
        ↓
   digest.ts: DB 저장 (Prisma → Neon PostgreSQL)
        ↓
@@ -105,14 +105,14 @@ Subscriber
 └── createdAt, unsubscribedAt?
 ```
 
-### URL Resolve Flow
+### 출처 URL 검증 Flow
 
 ```text
-groundingMetadata.groundingChunks[].web.uri
+모델이 아이템마다 적은 sourceUrl
        ↓
-  1. google.com/url?q= → query param 파싱
-  2. 302 redirect chain (최대 5 hop)
-  3. 실패 → DuckDuckGo !ducky fallback
+  1. 응답의 web_search_result / 인용(web_search_result_location) URL을 모두 수집
+  2. 정규화(해시·끝 슬래시 제거) 후 일치하는 URL이 있으면 그대로 사용
+  3. 없으면 → DuckDuckGo !ducky fallback (지어낸 URL 차단)
        ↓
   실제 기사 URL
 ```
@@ -140,22 +140,38 @@ npm run lint
 
 ## Considerations
 
-### Gemini Free Tier 제약
+### Claude API 비용
 
-20 RPD 제한으로 전체 카테고리 1회 통합 호출 필수.
-일 2회 (다이제스트 + 월간 요약)로 제한.
+유료(선불 크레딧). 토큰 요금 + 웹 검색 1,000회당 $10.
+생성 1회당 검색 횟수를 `ANTHROPIC_MAX_SEARCHES`(기본 15)로 제한하고, 일 2회(다이제스트 + 월간 요약)만 호출.
+생성마다 토큰 수와 검색 횟수를 `[claude]` 로그로 남겨 실제 비용을 추적.
 
 ### Vercel Hobby 타임아웃
 
-maxDuration 300초 설정. Gemini API 응답이 2분+ 소요 가능.
+maxDuration 300초 설정. Claude API 웹 검색 응답이 수 분 소요 가능 (스트리밍으로 수신, 재시도 1회).
 
-### SDK 미사용
+### 공식 SDK 사용
 
-`@google/genai` SDK가 groundingMetadata를 누락하는 버그 존재.
-REST API `fetch()` 직접 호출로 우회.
+`@anthropic-ai/sdk`로 호출. 키는 `ANTHROPIC_API_KEY`, 모델은 `ANTHROPIC_MODEL`(기본 `claude-sonnet-5-5`).
 
 ---
 
 ## 구현 계획
 
 > 새로운 기능의 구현 계획은 여기에 추가
+
+### Gemini → Claude API 전환 (2026-12-03)
+
+**배경**: Gemini 무료 티어에서 Google Search grounding을 쓸 수 없게 되어(전 모델 429) 12/2부터 다이제스트 생성 중단.
+
+**변경**:
+
+1. `src/lib/gemini.ts` → `src/lib/claude.ts`. 외부에 노출하는 함수(`fetchAllNews`, `generateMonthlySummary`)와 반환 형태는 그대로.
+2. 뉴스 수집: `client.messages.stream(...).finalMessage()` + `web_search_20260209` 서버 도구(`max_uses`로 검색 상한), adaptive thinking.
+3. `stop_reason` 처리: `pause_turn`은 응답을 그대로 붙여 최대 3회 이어받기, `refusal`은 오류, `max_tokens`는 경고 로그.
+4. 출처 URL: 모델이 적은 `sourceUrl`이 응답 안의 검색 결과 URL과 일치할 때만 사용, 아니면 !ducky.
+5. 구조화 출력(`output_config.format`)은 쓰지 않음 — 웹 검색은 인용이 항상 켜지고 인용은 구조화 출력과 함께 쓸 수 없어, 텍스트에서 JSON 배열을 파싱.
+6. 월간 요약: 도구 없는 `client.messages.create` 1회.
+7. 실패 로그: API 오류는 `상태코드 + 메시지`(크레딧 부족·인증 실패 구분 가능), 결과 0개면 다이제스트 저장 안 함.
+
+**환경 변수**: `ANTHROPIC_API_KEY`(필수), `ANTHROPIC_MODEL`(선택), `ANTHROPIC_MAX_SEARCHES`(선택). `GEMINI_API_KEY`, `GEMINI_MODEL`은 더 이상 쓰지 않음.

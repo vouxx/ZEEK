@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { getResend } from "./resend";
-import { fetchAllNews } from "./gemini";
+import { fetchAllNews } from "./claude";
 import { CATEGORY_KEYS, CATEGORIES } from "./constants";
 import { DailyDigest } from "@/emails/DailyDigest";
 import { render } from "react-email";
@@ -35,13 +35,13 @@ export async function generateDigest() {
     await supabase.from("Digest").delete().eq("id", existing.id);
   }
 
-  // 1회 API 호출로 모든 카테고리 뉴스 가져오기 (Gemini free tier 20 RPD 대응)
+  // 1회 API 호출로 모든 카테고리 뉴스 가져오기 (Claude API + 웹 검색)
   const newsMap = await fetchAllNews();
 
   // 뉴스를 하나도 못 가져왔으면 빈 다이제스트를 만들지 않고 실패 처리
   const totalItems = CATEGORY_KEYS.reduce((sum, key) => sum + (newsMap.get(key)?.length ?? 0), 0);
   if (totalItems === 0) {
-    throw new Error("No news items returned from Gemini");
+    throw new Error("No news items returned from Claude");
   }
 
   // Store in database

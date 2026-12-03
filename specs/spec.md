@@ -3,7 +3,7 @@
 ## Overview
 
 ZEEK은 AI 기반 데일리 기술 뉴스 큐레이션 서비스다.
-Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고, 웹과 이메일로 전달한다.
+Claude AI가 웹 검색으로 매일 주요 기술 뉴스를 수집/요약하고, 웹과 이메일로 전달한다.
 
 <!-- 도메인 모델, 코드 예시, 기술적 구현 세부사항은 이 문서에 포함하지 않습니다.
      이러한 내용은 plan.md와 findings.md에서 다룹니다. -->
@@ -58,8 +58,9 @@ Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고, 웹과 �
 
 **Given** 매일 UTC 15:00 (KST 00:00)에 생성 크론이 실행되면
 **When** 오늘(KST) 다이제스트가 아직 없을 때
-**Then** Gemini API 1회 호출로 모든 카테고리의 뉴스를 수집하여 DB에 저장한다
+**Then** Claude API 웹 검색으로 모든 카테고리의 뉴스를 수집하여 DB에 저장한다
 **And** 빈 다이제스트(아이템 0개)가 있으면 삭제 후 재생성한다
+**And** 수집 결과가 0개이면 다이제스트를 저장하지 않고 실패로 기록한다 (빈 이메일 발송 방지)
 
 **Given** 매일 UTC 23:00 (KST 08:00)에 발송 크론이 실행되면
 **When** 평일(월~금)이면
@@ -72,11 +73,15 @@ Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고, 웹과 �
 
 ### 뉴스 수집
 
-- **FR-1**: MUST - Gemini AI + Google Search로 지난 24시간 뉴스 및 커뮤니티 화제 글 수집
-- **FR-2**: MUST - 1회 API 호출로 전체 카테고리 30~40개 아이템 요청 (카테고리당 3~5개)
+- **FR-1**: MUST - Claude API + 웹 검색으로 지난 24시간 뉴스 및 커뮤니티 화제 글 수집
+- **FR-2**: MUST - 1회 생성 작업으로 전체 카테고리 30~40개 아이템 요청 (카테고리당 3~5개)
 - **FR-3**: MUST - 한국어로 작성, 영어/한국어 소스 모두 검색
 - **FR-4**: MUST - 각 아이템에 title, summary, whyItMatters, sourceHint 포함
-- **FR-5**: MUST - grounding redirect URL → query param 직접 파싱 또는 302 chain follow(최대 5 hop)로 실제 URL 확보, 실패 시 DuckDuckGo !ducky fallback
+- **FR-5**: MUST - 각 아이템의 출처 URL은 웹 검색 결과에 실제로 존재하는 URL만 사용 (AI가 지어낸 URL 금지), 매칭되는 검색 결과가 없으면 검색 링크로 대체
+- **FR-36**: MUST - 1회 생성 작업의 웹 검색 횟수에 상한을 둔다 (비용 통제)
+- **FR-37**: MUST - 사용할 Claude 모델을 환경 변수로 교체할 수 있다 (코드 수정 없이)
+- **FR-38**: MUST - 생성 실패 시 원인(API 오류, 크레딧 부족, 응답 거부, 결과 0개)을 로그로 남긴다
+- **FR-39**: SHOULD - 생성 작업마다 사용량(토큰 수, 검색 횟수)을 로그로 남긴다
 - **FR-29**: MUST - 소스 범위: 뉴스 매체, 개발자 커뮤니티(HN, GeekNews, Reddit), 소셜(X/Twitter), 블로그, GitHub 등
 
 ### 카테고리
@@ -103,7 +108,7 @@ Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고, 웹과 �
 - **FR-30**: MUST - 아카이브 페이지에서 다이제스트를 월별로 그룹 표시
 - **FR-31**: MUST - 월별 요약 통계 (다이제스트 수, 총 아이템 수, 카테고리 분포)
 - **FR-32**: SHOULD - 월별 섹션 접기/펼치기 (최신 월은 기본 펼침)
-- **FR-33**: SHOULD - 월별 AI 요약 (Gemini가 해당 월 뉴스를 3~4문장으로 요약, DB 캐싱)
+- **FR-33**: SHOULD - 월별 AI 요약 (Claude가 해당 월 뉴스를 3~4문장으로 요약, DB 캐싱)
 - **FR-11**: MUST - 이메일 구독 전용 페이지 (/subscribe)
 - **FR-18**: MUST - 아이폰 목업 UI (데스크톱), 풀스크린 (모바일)
 - **FR-19**: MUST - 다크모드 지원 (토글 전환)
@@ -135,19 +140,20 @@ Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고, 웹과 �
 
 ## Constraints
 
-- **CON-1**: Gemini free tier 제한 (5 RPM, 20 RPD) → 전체 카테고리 1회 통합 호출 (일 2회: 다이제스트 + 월간 요약)
+- **CON-1**: Claude API는 유료 (무료 티어 없음, 선불 크레딧) — 토큰 요금 + 웹 검색 1,000회당 $10 → 일 1회 생성, 검색 횟수 상한으로 비용 통제 (일 2회 호출: 다이제스트 + 월간 요약)
 - **CON-2**: 뉴스 수집은 지난 24시간 이내만
 - **CON-3**: Vercel Cron 2개: 생성 UTC 15:00 (KST 00:00) + 발송 UTC 23:00 (KST 08:00), 이메일은 평일만
 - **CON-4**: Neon serverless PostgreSQL 사용
 - **CON-5**: Resend 테스트 도메인(`onboarding@resend.dev`) 사용 → Gmail 구독자만 허용 (커스텀 도메인 등록 시 해제 가능)
-- **CON-6**: Vercel Hobby 플랜 함수 타임아웃 → maxDuration 300초 설정 (Gemini API 응답 대기)
+- **CON-7**: `ANTHROPIC_API_KEY`가 Vercel 환경 변수에 등록되어 있어야 한다 (크레딧 소진 시 생성 중단)
+- **CON-6**: Vercel Hobby 플랜 함수 타임아웃 → maxDuration 300초 설정 (Claude API 응답 대기)
 
 ---
 
 ## Success Criteria
 
 - **SC-1**: 매일 8개 카테고리에서 30~40개 뉴스 아이템 수집
-- **SC-2**: 출처 URL 검증 성공률 80% 이상 (DuckDuckGo !ducky fallback 20% 이하)
+- **SC-2**: 아이템의 80% 이상이 실제 기사 URL로 연결 (검색 링크 대체 20% 이하)
 - **SC-3**: 구독자 이메일 발송 성공률 95% 이상
 - **SC-4**: 다이제스트 생성 소요 시간 3분 이내
 

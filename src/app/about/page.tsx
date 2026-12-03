@@ -17,7 +17,7 @@ export default function AboutPage() {
         <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 uppercase tracking-wider">작동 방식</h2>
         <div className="mt-3 space-y-3">
           {[
-            { step: "01", title: "뉴스 수집", desc: "매일 자정, Gemini AI가 Google Search로 지난 24시간의 뉴스와 커뮤니티 화제 글을 수집합니다." },
+            { step: "01", title: "뉴스 수집", desc: "매일 자정, Claude AI가 웹 검색으로 지난 24시간의 뉴스와 커뮤니티 화제 글을 수집합니다." },
             { step: "02", title: "AI 큐레이션", desc: "8개 카테고리로 분류하고, 각 뉴스의 핵심 요약과 중요한 이유를 정리합니다." },
             { step: "03", title: "웹 & 이메일", desc: "웹사이트에서 바로 확인하거나, 평일 아침 8시에 이메일로 받아볼 수 있습니다." },
           ].map(({ step, title, desc }) => (
@@ -55,7 +55,7 @@ export default function AboutPage() {
             "Next.js",
             "TypeScript",
             "Tailwind CSS",
-            "Gemini AI",
+            "Claude AI",
             "Supabase",
             "Resend",
             "Vercel",
