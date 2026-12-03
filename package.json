@@ -17,6 +17,7 @@
     "ship:major": "commit-and-tag-version --release-as major && git push --follow-tags"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@supabase/supabase-js": "^2.99.2",
     "dotenv": "^18.0.10",
     "lucide-react": "^1.86.0",

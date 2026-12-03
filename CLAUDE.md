@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Gemini AI + Google Search를 활용한 한국어 기술 뉴스 큐레이션 및 이메일 뉴스레터 플랫폼.
+Claude API + 웹 검색을 활용한 한국어 기술 뉴스 큐레이션 및 이메일 뉴스레터 플랫폼.
 
 ## Tech Stack
 
@@ -10,7 +10,7 @@ Gemini AI + Google Search를 활용한 한국어 기술 뉴스 큐레이션 및 
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS 4
 - **Database**: PostgreSQL (Supabase)
-- **AI**: Google Gemini Flash (모델 순차 시도)
+- **AI**: Claude API (Sonnet 5.5, `ANTHROPIC_MODEL`로 교체) + 웹 검색
 - **Email**: Resend + React Email
 - **Deployment**: Vercel (Cron)
 
@@ -64,7 +64,7 @@ npm run lint         # ESLint
 
 - `src/app/` - Next.js App Router 페이지 및 API 라우트
 - `src/components/` - React 컴포넌트
-- `src/lib/` - 핵심 비즈니스 로직 (gemini, digest, constants)
+- `src/lib/` - 핵심 비즈니스 로직 (claude, digest, constants)
 - `src/emails/` - React Email 템플릿
 - `src/types/` - TypeScript 타입 정의
 - `prisma/` - 데이터베이스 스키마 (레거시, 참조용)

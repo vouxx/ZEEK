@@ -7,16 +7,16 @@
 
 ## Goal
 
-Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고,
+Claude AI가 웹 검색으로 매일 주요 기술 뉴스를 수집/요약하고,
 웹과 이메일로 전달하는 한국어 데일리 뉴스레터 서비스.
 
 ## How it works
 
 ### 뉴스 수집 (매일 KST 00:00)
 
-- Gemini AI + Google Search로 지난 24시간 뉴스 자동 수집
+- Claude API + 웹 검색으로 지난 24시간 뉴스 자동 수집
 - 8개 카테고리, 30~40개 아이템
-- grounding metadata로 실제 기사 URL 확보
+- 웹 검색 결과에 실제로 있는 URL만 출처로 사용
 
 ### 웹 열람
 

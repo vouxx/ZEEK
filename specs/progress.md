@@ -190,13 +190,14 @@
 | 2026-02-25 | 크론 504 타임아웃 | 1 | maxDuration 300초 |
 | 2026-03-19 | PhoneFrame hydration #418 | 1 | useState(false) + useEffect |
 | 2026-12-03 | 12/2부터 다이제스트 미생성 (gemini-2.5-flash 자동 전환 추정) | 1 | gemini-2.5-flash-lite는 키에 404 → 현행 Flash 모델 순차 시도로 변경, 빈 다이제스트 생성 방지 |
+| 2026-12-03 | Flash 모델 순차 시도도 전부 429 (무료 티어는 Google Search grounding 불가) | 2 | Claude API + 웹 검색으로 전환 (`src/lib/claude.ts`) |
 
 ## 5-Question Reboot Check
 
 | Question | Answer |
 | -------- | ------ |
-| 1. 현재 어느 단계인가? | 초기 구축 완료, 운영 중 (hydration 수정 반영) |
-| 2. 다음에 할 일은? | 배포 후 확인, 새 기능 요청 대기 |
+| 1. 현재 어느 단계인가? | Phase 5: Gemini → Claude API 전환 (배포 후 생성 확인 단계) |
+| 2. 다음에 할 일은? | 크론 실행으로 생성 확인, 첫 실행 로그로 비용 확인 |
 | 3. 목표는? | AI 기반 한국어 데일리 기술 뉴스레터 |
 | 4. 지금까지 배운 것? | findings.md 참조 |
 | 5. 완료한 작업은? | 위 세션 기록 참조 |
