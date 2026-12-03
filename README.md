@@ -10,7 +10,7 @@ Google Gemini AI가 매일 주요 기술 뉴스를 수집/요약하고, 웹과 �
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS 4
 - **Database**: PostgreSQL (Supabase)
-- **AI**: Google Gemini 2.5 Flash-Lite + Google Search
+- **AI**: Google Gemini Flash + Google Search
 - **Email**: Resend + React Email
 - **Deployment**: Vercel (Cron)
 
@@ -44,7 +44,7 @@ http://localhost:3000 에서 확인.
 NEXT_PUBLIC_SUPABASE_URL=  # Supabase 프로젝트 URL
 SUPABASE_SERVICE_ROLE_KEY= # Supabase service role 키
 GEMINI_API_KEY=            # Google Gemini API 키
-GEMINI_MODEL=              # (선택) Gemini 모델 ID, 기본값 gemini-2.5-flash-lite
+GEMINI_MODEL=              # (선택) 먼저 시도할 Gemini 모델 ID (쉼표 구분)
 RESEND_API_KEY=         # Resend API 키
 RESEND_FROM_EMAIL=      # 발신 이메일 (예: "ZEEK <digest@zeek.dev>")
 CRON_SECRET=            # 크론 인증 토큰

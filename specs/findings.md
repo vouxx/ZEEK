@@ -61,7 +61,7 @@
 
 | Decision | Rationale |
 | -------- | --------- |
-| Gemini 2.5 Flash-Lite (`GEMINI_MODEL`로 변경 가능) | 2.5 Flash는 2026-12-01부터 3.5 Flash-Lite로 자동 전환되는데, Gemini 3 이상은 무료 티어에서 Google 검색 그라운딩 미지원. 2.5 Flash-Lite는 무료 그라운딩(500 RPD) 유지 |
+| Gemini Flash 모델 순차 시도 (3.8 Flash → 3.6 Flash → 3.5 Flash-Lite, `GEMINI_MODEL`로 우선 모델 지정) | 2.5 Flash는 2026-12-01 자동 전환, 2.5 Flash-Lite는 기존 사용 이력 없는 키에 404. 모델 지원 종료로 다이제스트가 끊기지 않게 fallback |
 | REST API 직접 호출 (SDK 제거) | `@google/genai` SDK가 groundingMetadata 누락하는 버그 |
 | 전체 카테고리 1회 통합 호출 | Gemini free tier 20 RPD 제한 → 8개 개별 호출 불가 |
 | Neon PostgreSQL | Serverless, Vercel 호환 |
